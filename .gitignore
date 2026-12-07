@@ -1,0 +1,8 @@
+# Local builds: release binaries come from release.yml, and the launcher builds into .gh-bills-build/.
+/gh-bills.exe
+/gh-bills_*
+/dist/
+/.gh-bills-build/
+*.test
+*.test.exe
+*.out

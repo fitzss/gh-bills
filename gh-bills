@@ -1,0 +1,229 @@
+#!/bin/sh
+# gh-bills: what gh runs for a source install of this extension (a platform without a release binary, or
+# gh extension install . in a checkout). Release installs run the prebuilt binary and never read this file.
+#
+# Order: gh-bills.exe next to this file (Windows), else a Go build of this checkout (Go on PATH), else the gitbills
+# CLI for the commands it shares: gitbills on PATH, then uvx, then npx, at GITBILLS_CLI_VERSION (default 0.2.2).
+# Every argument stays one quoted word, and no program is taken from the working folder or the checkout around it.
+set -eu
+set -f
+
+ver=${GITBILLS_CLI_VERSION:-0.2.2}
+case $ver in
+  *[!0-9.]* | .* | *. | *..* | *.*.*.*) bad=1 ;;
+  *.*.*) bad= ;;
+  *) bad=1 ;;
+esac
+if [ -n "$bad" ]; then
+  echo "gh bills: GITBILLS_CLI_VERSION must be a release such as 0.2.2" >&2
+  exit 2
+fi
+
+# The folder of this file ($0 is a Windows path with backslashes when gh runs it through Git Bash).
+case $0 in
+  */* | *\\*) dir=${0%[\\/]*} ;;
+  *) dir=. ;;
+esac
+here=$(CDPATH='' cd -- "${dir:-/}" && pwd -P) || exit 1
+
+# The working folder (as named and as resolved) and the checkout around it: no program in them, or below them, runs
+# (below the home folder or / is fine: only the folder itself is skipped then).
+cwd_real=$(pwd -P)
+root=$cwd_real
+while [ -n "$root" ] && [ ! -e "$root/.git" ]; do
+  case $root in */*) root=${root%/*} ;; *) root= ;; esac
+done
+home_real=
+if [ -n "${HOME-}" ]; then
+  home_real=$(CDPATH='' cd -- "$HOME" 2>/dev/null && pwd -P) || home_real=$HOME
+fi
+
+untrusted() {
+  for _base in "$PWD" "$cwd_real" "$root"; do
+    if [ -z "$_base" ]; then
+      continue
+    fi
+    if [ "$1" = "$_base" ]; then
+      return 0
+    fi
+    case $_base in / | "${HOME-}" | "$home_real") continue ;; esac
+    case $1/ in "$_base"/*) return 0 ;; esac
+  done
+  return 1
+}
+
+# PATH keeps only absolute folders outside node_modules that are not untrusted, for find_exe and for every program
+# started from here (npx's env node, for one, looks node up on PATH).
+trusted=
+_ifs=$IFS
+IFS=:
+for _dir in $PATH; do
+  case $_dir in /*) ;; *) continue ;; esac
+  case /$_dir/ in */node_modules/*) continue ;; esac
+  _dir=${_dir%/}
+  if untrusted "${_dir:-/}"; then
+    continue
+  fi
+  trusted=${trusted:+$trusted:}${_dir:-/}
+done
+IFS=$_ifs
+PATH=$trusted
+export PATH
+
+# find_exe NAME prints NAME from the trusted PATH.
+find_exe() {
+  _ifs=$IFS
+  IFS=:
+  for _dir in $PATH; do
+    if [ -f "$_dir/$1" ] && [ -x "$_dir/$1" ]; then
+      IFS=$_ifs
+      printf '%s\n' "$_dir/$1"
+      return 0
+    fi
+  done
+  IFS=$_ifs
+  return 1
+}
+
+exe=
+case $(uname -s 2>/dev/null || echo unknown) in
+  MINGW* | MSYS* | CYGWIN*) exe=.exe ;;
+esac
+if [ -n "$exe" ] && [ -f "$here/gh-bills.exe" ]; then
+  exec "$here/gh-bills.exe" "$@"
+fi
+
+# Go on PATH: build this checkout once (again after a change to a .go file or go.mod) and run the build.
+if go=$(find_exe go); then
+  bin=$here/.gh-bills-build/gh-bills$exe
+  stale=
+  if [ ! -x "$bin" ]; then
+    stale=1
+  elif [ -n "$(find "$here" -maxdepth 1 \( -name '*.go' -o -name go.mod \) -newer "$bin" 2>/dev/null)" ]; then
+    stale=1
+  fi
+  if [ -n "$stale" ]; then
+    tmp=$here/.gh-bills-build/build-$$$exe
+    if mkdir -p "$here/.gh-bills-build" && (cd "$here" && CGO_ENABLED=0 "$go" build -trimpath -o "$tmp" .) &&
+      mv -f "$tmp" "$bin"; then
+      :
+    else
+      rm -f "$tmp" 2>/dev/null || :
+      echo "gh bills: go build failed; using the gitbills CLI instead" >&2
+      bin=
+    fi
+  fi
+  if [ -n "$bin" ]; then
+    exec "$bin" "$@"
+  fi
+fi
+
+# No Go: the gitbills CLI runs the commands it shares with gh bills.
+run_gitbills() {
+  if g=$(find_exe gitbills); then
+    exec "$g" "$@"
+  fi
+  if g=$(find_exe uvx); then
+    exec "$g" --from "gitbills==$ver" gitbills "$@"
+  fi
+  if g=$(find_exe npx); then
+    exec "$g" --yes "github:fitzss/gitbills#v$ver" "$@"
+  fi
+  echo "gh bills: needs Go (https://go.dev/dl/) to build, or gitbills, uv (uvx) or Node.js (npx) on PATH" >&2
+  exit 1
+}
+
+# current_repo prints GH_REPO, else the repository gh resolves for this checkout.
+current_repo() {
+  if [ -n "${GH_REPO-}" ]; then
+    printf '%s\n' "${GH_REPO#github.com/}"
+    return 0
+  fi
+  if g=$(find_exe gh); then
+    if GH_PROMPT_DISABLED=1 "$g" repo view --json nameWithOwner --jq .nameWithOwner; then
+      return 0
+    fi
+  fi
+  echo "gh bills: not in a GitHub checkout: pass OWNER/REPO (or set GH_REPO)" >&2
+  return 1
+}
+
+case ${1-} in
+  -h | --help | help)
+    echo "gh bills (built from source without Go: the gitbills $ver CLI runs these commands)"
+    echo "  gh bills [OWNER/REPO] [--json | --markdown]      gitbills triage"
+    echo "  gh bills N | OWNER/REPO#N | PR-URL               gitbills receipt"
+    echo "  gh bills standing LOGIN | policy [OWNER/REPO] | preflight [ARGS...]"
+    echo "  gh bills vouch N | OWNER/REPO#N SHA [--scout] [--post]"
+    echo "  gh bills url [N | OWNER/REPO | OWNER/REPO#N]      a gitbills.com link (GITBILLS_ORIGIN needs Go)"
+    echo "Install Go (https://go.dev/dl/) for the full extension, or a release: gh extension install fitzss/gh-bills"
+    exit 0 ;;
+  -v | --version | version)
+    echo "gh-bills 0.1.0 (source install; gitbills $ver runs the commands)"
+    exit 0 ;;
+  preflight | policy | standing)
+    run_gitbills "$@" ;;
+  vouch)
+    shift
+    case ${1-} in
+      '' | -* | *[!0-9#]*) run_gitbills vouch "$@" ;;
+      *)
+        n=${1#\#}
+        shift
+        repo=$(current_repo) || exit 2
+        run_gitbills vouch "$repo#$n" "$@" ;;
+    esac ;;
+  url)
+    shift
+    arg=
+    for a in "$@"; do
+      case $a in
+        -*) echo "gh bills url: options need Go (or a release install)" >&2; exit 2 ;;
+        *) arg=$a ;;
+      esac
+    done
+    case $arg in
+      '') arg=$(current_repo) || exit 2 ;;
+      *[!0-9#]*) ;;
+      *) n=${arg#\#}; arg=$(current_repo) || exit 2; arg=$arg#$n ;;
+    esac
+    path=${arg%%#*}
+    case $path in
+      *[!A-Za-z0-9._/-]* | [!A-Za-z0-9]* | */ | */*/* | */. | */..) path= ;;
+      */*) ;;
+      *) path= ;;
+    esac
+    case $arg in
+      *#*) n=${arg#*#} ;;
+      *) n= ;;
+    esac
+    case $n in
+      *[!0-9]*) path= ;;
+    esac
+    if [ -z "$path" ]; then
+      echo "gh bills url: name OWNER/REPO, OWNER/REPO#N or N" >&2
+      exit 2
+    fi
+    if [ -n "$n" ]; then
+      echo "https://gitbills.com/$path/pull/$n"
+    else
+      echo "https://gitbills.com/$path"
+    fi ;;
+  '' | -*)
+    repo=$(current_repo) || exit 2
+    run_gitbills triage "$repo" "$@" ;;
+  \#*)
+    n=${1#\#}
+    shift
+    repo=$(current_repo) || exit 2
+    run_gitbills receipt "$repo#$n" "$@" ;;
+  *#* | https://*/pull/* | https://*/pulls/*)
+    run_gitbills receipt "$@" ;;
+  *[!0-9]*)
+    run_gitbills triage "$@" ;;
+  *)
+    n=$1
+    shift
+    repo=$(current_repo) || exit 2
+    run_gitbills receipt "$repo#$n" "$@" ;;
+esac

@@ -1,0 +1,83 @@
+name: Release
+
+# On a v* tag: the tests, then the six binaries gh extension install downloads (gh-bills_<tag>_<os>-<arch>[.exe]) and
+# their checksums.txt, built in a job that can write nothing. The release job, the only one allowed to write, checks
+# out nothing and runs no build: it checks the checksums and attaches the files.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build the release binaries
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - name: The tag is on main and names the source version
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *[!0-9A-Za-z.-]*) echo "unexpected tag"; exit 1 ;;
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "unexpected tag"; exit 1 ;;
+          esac
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          test "$(go run . --version)" = "gh-bills ${GITHUB_REF_NAME#v}"
+      - name: Build six binaries and their checksums
+        env:
+          CGO_ENABLED: "0"
+          GOPROXY: "off"
+          GOFLAGS: -mod=readonly
+        run: |
+          mkdir dist
+          for target in darwin-amd64 darwin-arm64 linux-amd64 linux-arm64 windows-amd64 windows-arm64; do
+            ext=""
+            case "$target" in windows-*) ext=".exe" ;; esac
+            GOOS="${target%-*}" GOARCH="${target#*-}" go build -trimpath -buildvcs=false -ldflags="-s -w" \
+              -o "dist/gh-bills_${GITHUB_REF_NAME}_${target}${ext}" .
+          done
+          cd dist
+          sha256sum gh-bills_* > checksums.txt
+          cat checksums.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    name: Publish the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - name: Check the checksums, then attach the seven files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -c checksums.txt
+          test "$(ls | wc -l)" -eq 7
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes ./*
