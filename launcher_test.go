@@ -43,7 +43,7 @@ func newLauncher(t *testing.T) *launcher {
 		}
 	}
 	// Only the tools the launcher uses, so that no real go, gitbills, uvx or npx is found.
-	for _, name := range []string{"uname", "find", "mkdir", "mv", "rm", "cat", "chmod"} {
+	for _, name := range []string{"uname", "find", "mkdir", "mv", "rm", "cat", "chmod", "awk"} {
 		if p, err := exec.LookPath(name); err == nil {
 			if err := os.Symlink(p, filepath.Join(tools, name)); err != nil {
 				t.Fatal(err)
@@ -137,7 +137,7 @@ func TestLauncherBuildsWithGoAndReusesTheBuild(t *testing.T) {
 func TestLauncherPinsAndFallsBack(t *testing.T) {
 	l := newLauncher(t)
 	l.fake("uvx", "0")
-	if out, _, code := l.run("standing", "x"); code != 0 || out != "[--from][gitbills==0.2.2][gitbills][standing][x]" {
+	if out, _, code := l.run("standing", "x"); code != 0 || out != "[--from][gitbills==0.3.0][gitbills][standing][x]" {
 		t.Fatalf("uvx: %d %q", code, out)
 	}
 	l.env["GITBILLS_CLI_VERSION"] = "0.3.1"
@@ -155,7 +155,7 @@ func TestLauncherPinsAndFallsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.fake("npx", "0")
-	if out, _, _ := l.run("standing", "x"); out != "[--yes][github:fitzss/gitbills#v0.2.2][standing][x]" {
+	if out, _, _ := l.run("standing", "x"); out != "[--yes][github:fitzss/gitbills#v0.3.0][standing][x]" {
 		t.Fatalf("npx: %q", out)
 	}
 	// A failing Go build falls back to gitbills; a gitbills in the working folder never runs.
@@ -166,7 +166,7 @@ func TestLauncherPinsAndFallsBack(t *testing.T) {
 	}
 	out, errText, code := l.run("standing", "x")
 	if code != 0 || !strings.Contains(errText, "go build failed") || !strings.HasPrefix(out, "[build][-trimpath][-o]") ||
-		!strings.HasSuffix(out, "[--yes][github:fitzss/gitbills#v0.2.2][standing][x]") || strings.Contains(out, "planted") {
+		!strings.HasSuffix(out, "[--yes][github:fitzss/gitbills#v0.3.0][standing][x]") || strings.Contains(out, "planted") {
 		t.Fatalf("go fallback: %d %q %q", code, out, errText)
 	}
 	if err := os.Remove(filepath.Join(l.bin, "npx")); err != nil {
@@ -201,5 +201,32 @@ func TestLauncherTrustsNoProgramInTheWorkingFolder(t *testing.T) {
 	out, errText, code := l.run("standing", "x")
 	if code != 0 || out != "PATH="+l.bin+":"+filepath.Dir(l.bin)+"/tools" {
 		t.Fatalf("exit %d, %q %q", code, out, errText)
+	}
+}
+
+// prove reaches gitbills with every argument as given (after -- too), and with no variable named like a credential in
+// any case; the preflight goes without the GitHub credentials only.
+func TestLauncherProveKeepsCredentialsOut(t *testing.T) {
+	l := newLauncher(t)
+	// The stand-in gitbills prints its arguments, then the four variables below as it received them.
+	body := "#!/bin/sh\nfor a in \"$@\"; do printf '[%s]' \"$a\"; done\n" +
+		"printf '{%s}' \"${GH_TOKEN-}\" \"${OPENAI_API_KEY-}\" \"${my_db_password-}\" \"${TOKENIZER_PATH-}\"\necho\n"
+	if err := os.WriteFile(filepath.Join(l.bin, "gitbills"), []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	l.env["GH_TOKEN"], l.env["OPENAI_API_KEY"], l.env["my_db_password"], l.env["TOKENIZER_PATH"] = "gho_x", "sk_y", "pw_z", "/m"
+	out, errText, code := l.run("prove", "--base", "origin/main", "--", "go", "test", "./...", "$(id); rm -rf / & `x` *")
+	if code != 0 || out != "[prove][--base][origin/main][--][go][test][./...][$(id); rm -rf / & `x` *]{}{}{}{/m}" {
+		t.Fatalf("prove: %d %q %q", code, out, errText)
+	}
+	if out, _, code := l.run("preflight", "--json"); code != 0 || out != "[preflight][--json]{}{sk_y}{pw_z}{/m}" {
+		t.Fatalf("preflight: %d %q", code, out)
+	}
+	if err := os.Remove(filepath.Join(l.bin, "gitbills")); err != nil {
+		t.Fatal(err)
+	}
+	l.fake("uvx", "0")
+	if out, _, code := l.run("prove", "--", "pytest", "-q"); code != 0 || out != "[--from][gitbills==0.3.0][gitbills][prove][--][pytest][-q]" {
+		t.Fatalf("uvx: %d %q", code, out)
 	}
 }

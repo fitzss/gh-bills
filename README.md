@@ -2,9 +2,10 @@
 
 `gh bills` is a [GitHub CLI](https://cli.github.com/) extension for people who review pull requests: a triaged
 cockpit of a repository's open pull requests, a three-second X-Ray of one pull request (security grade and slop,
-the AGENTS.md rules it meets or breaks, its author's record outside their own repositories), contributor standing,
-AGENTS.md policy, the offline [gitbills](https://github.com/fitzss/gitbills) preflight, and commit-pinned vouches.
-One Go program, standard library only, for Windows, macOS and Linux.
+the AGENTS.md rules it meets or breaks, its author's record outside their own repositories, verified public execution
+reviews), contributor standing, AGENTS.md policy, the offline [gitbills](https://github.com/fitzss/gitbills)
+preflight, the fail-before / pass-after proof of a change's tests, and commit-pinned vouches. One Go program,
+standard library only, for Windows, macOS and Linux.
 
 ## Install
 
@@ -35,6 +36,7 @@ gh bills 123                      # X-Ray of pull request 123 (or owner/repo#123
 gh bills standing @octocat        # merge ratio outside their own repositories, 7-day velocity, burst check
 gh bills policy                   # the agent rules of this checkout's AGENTS.md (or: gh bills policy owner/repo)
 gh bills preflight --markdown     # the offline gitbills preflight of this checkout's change
+gh bills prove -- go test ./...   # its new tests fail on the base without it and pass with it
 gh bills vouch 123                # prints /gitbills vouch <sha> for the head commit of pull request 123
 gh bills vouch 123 <sha> --post   # posts it with gh pr comment, only while <sha> is still the head
 gh bills url 123 --open           # the gitbills.com page of pull request 123, opened in the browser
@@ -61,6 +63,11 @@ One command, every part fetched at once (each request has a 15 second deadline; 
   included), a change to AGENTS.md or VOUCHED.td itself, tests for code changes, a linked issue and AI disclosure;
   each rule is OK, VIOLATION or UNCHECKED.
 - The author's standing (skipped for bot accounts) and Contributor Passport.
+- Verified public execution reviews: the commit-pinned reviews gitbills.com found among the pull request's public
+  comments (a fail-before / pass-after execution review, a `gitbills-proof/1` PROVEN stamp or a `--scout` co-sign),
+  one per person, none by the author, each naming a 7 to 40 character prefix of the receipt's head commit:
+  `Execution reviews: 1 verified (@login: Fail-before / pass-after execution review at f0e12cb)`. When the head has
+  moved on since, the line names the older commit the reviews are for.
 
 `--json` prints all of it as `gh-bills-xray/1`; `--markdown` prints a table for a pull request comment.
 
@@ -75,10 +82,36 @@ a merge rate under 0.25), next to the gitbills.com passport. Public GitHub data 
 
 `gh bills preflight [ARGS...]` runs `gitbills preflight` with your arguments: the 14 security rules, the slop
 heuristics and the AGENTS.md policy, offline, on this checkout's change. It runs `gitbills` from PATH, else
-`uvx --from gitbills==0.2.2 gitbills`, else `npx --yes github:fitzss/gitbills#v0.2.2` (on Windows, node with npm's
+`uvx --from gitbills==0.3.0 gitbills`, else `npx --yes github:fitzss/gitbills#v0.3.0` (on Windows, node with npm's
 `npx-cli.js`). `GITBILLS_CLI_VERSION=X.Y.Z` picks another release. `gh bills preflight --help` lists its options.
 The preflight sends nothing, so it runs without `GH_TOKEN` or `GITHUB_TOKEN` in its environment (its `--author`
 standing lookup goes out unauthenticated).
+
+### Prove
+
+`gh bills prove [OPTIONS] -- PROGRAM [ARGS...]` runs `gitbills prove` (gitbills 0.3.0 or later) with your arguments,
+found and started exactly as the preflight is. In a temporary detached worktree (your working tree is left alone) it
+puts only the change's test files on the merge base and runs PROGRAM, which must fail there (fail-before); then it
+merges the whole change onto the current base (`--base`, by default origin's default branch) and runs PROGRAM again,
+which must pass (pass-after). A new test that passes without the change is `tautological_test`; a change that still
+fails is `fix_failed`, or `merge_conflict` when it no longer merges. Exit code 0 is `proven`, 1 not proven, 2 nothing
+to prove (no test or no code change) or invalid usage. `--markdown` prints the receipt for a pull request
+description, `--json` the whole `gitbills-proof/1` report; `gh bills prove --help` lists the other options
+(`--test-file`, `--timeout`).
+
+```sh
+gh bills prove --markdown -- go test ./...
+gh bills prove --base upstream/main --test-file test/parse.test.js -- node --test test/
+```
+
+PROGRAM runs as an argument list, never through a shell (gitbills' own `--test "COMMAND"` hands one string to a
+shell; `--` does not). It is the checkout's code at work, so it gets none of the variables named like a credential:
+`GH_TOKEN`, `GITHUB_TOKEN` and every name ending in `TOKEN`, `SECRET`, `SECRET_KEY`, `ACCESS_KEY`, `PRIVATE_KEY`,
+`API_KEY`, `APIKEY`, `PASSWORD`, `PASSWD`, `PASSPHRASE`, `CREDENTIAL` or `CREDENTIALS`, in any case. That is no
+sandbox: the tests still run as you, with your files and network, so prove only a change whose code you would run
+anyway. PROGRAM is looked up in the same trusted PATH as gitbills, without the checkout's own folders (a `.venv` or
+`node_modules/.bin` inside it): name such a tool by its absolute path. A `gitbills` on PATH must be 0.3.0 or later;
+through uvx or npx an older `GITBILLS_CLI_VERSION` is refused before anything is fetched.
 
 ### Vouch
 
@@ -95,7 +128,7 @@ pull request is closed. `--scout` adds a Scout co-sign.
 | `GH_TOKEN`, `GITHUB_TOKEN` | the GitHub token; without one, gh bills asks `gh auth token` |
 | `GITBILLS_ORIGIN` | another gitbills.com: `https://HOST[:PORT]`, or `http://localhost[:PORT]`; no path or credentials |
 | `GITBILLS_GITHUB_API` | another GitHub API base (GitHub Enterprise: `https://HOST/api/v3`) |
-| `GITBILLS_CLI_VERSION` | the gitbills release `gh bills preflight` runs through uvx or npx (default 0.2.2) |
+| `GITBILLS_CLI_VERSION` | the gitbills release `gh bills preflight` and `prove` run through uvx or npx (default 0.3.0) |
 | `GH_PATH` | the gh program to use for `gh auth token` and `vouch --post` |
 
 Exit codes: 0 done; 1 refused, or a remote failure; 2 invalid usage or input. `gh bills policy` exits 1 when there is
@@ -112,6 +145,8 @@ no policy section.
 - Programs (gh, gitbills, uvx, npx, the browser opener) run with an argument list, never through a shell or a batch
   file, and never from the working folder or the checkout around it; the PATH they receive holds only those same
   trusted folders, so nothing they look up in turn (such as npx's `node`) comes from the checkout either.
+- `gh bills preflight` hands gitbills no GitHub credential, and `gh bills prove`, which runs the checkout's tests,
+  no variable named like a credential at all (the launcher's fallback without Go does the same for both).
 - Local `gitdir:` and `commondir:` pointers to UNC or device paths are refused, so reading a checkout's config never
   opens a network share.
 - Local files (AGENTS.md, `.git/config`) are read only as regular files, never through a symbolic link.

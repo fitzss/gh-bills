@@ -21,6 +21,8 @@ var (
 	disclosRE   = regexp.MustCompile(`(?i)\b(?:ai|llm|agent|agents|copilot|claude|codex|cursor|gpt|gemini|generated|assisted|co-authored-by)\b`)
 	codeFileRE  = regexp.MustCompile(`\.(?:js|mjs|cjs|ts|tsx|jsx|py|rs|go|zig|java|kt|scala|swift|c|cc|cpp|h|hpp|rb|php|cs|lua|ex|exs)$`)
 	testLeafRE  = regexp.MustCompile(`(?:_test\.|\.test\.|_spec\.|\.spec\.|^test_)`)
+	shaPrefixRE = regexp.MustCompile(`^[0-9a-f]{7,40}$`)
+	reviewURLRE = regexp.MustCompile(`^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?:pull|issues)/([0-9]{1,9})#issuecomment-([0-9]{1,19})$`)
 )
 
 var maintainerAssoc = map[string]bool{"OWNER": true, "MEMBER": true, "COLLABORATOR": true}
@@ -142,6 +144,68 @@ type receipt struct {
 	CommitURL    *string  `json:"commit_url"`
 	BadgeSVGURL  string   `json:"badge_svg_url"`
 	BadgePNGURL  *string  `json:"badge_png_url"`
+
+	PublicReviews *publicReviews `json:"public_reviews"` // null when gitbills.com sent none
+}
+
+// publicReviews are the commit-pinned reviews gitbills.com found among the pull request's public GitHub comments
+// (gitbills-public-reviews/1): a fail-before / pass-after execution review, a gitbills-proof/1 PROVEN stamp or a
+// --scout co-sign, each by a person other than the author and naming a prefix of the receipt's head commit. Checked
+// fields only: the reviewer is a login, the kind snake_case, the prefix hex, the label went through displayText, and
+// the comment URL is rebuilt; nothing else gitbills.com sends reaches the terminal.
+type publicReviews struct {
+	VerifiedCount int64          `json:"verified_count"`
+	Reviews       []publicReview `json:"reviews"`
+}
+
+type publicReview struct {
+	Reviewer         string  `json:"reviewer"`
+	Kind             string  `json:"kind"`
+	KindLabel        string  `json:"kind_label"`
+	MatchedSHAPrefix string  `json:"matched_sha_prefix"`
+	CommentURL       *string `json:"comment_url"`
+}
+
+// normalizePublicReviews keeps at most 10 reviews, one per reviewer and none by the author, that name a 7 to 40 hex
+// prefix of head (a review of an older commit stops counting once the head moves); the comment URL is rebuilt for
+// this pull request. nil when gitbills.com sent no public_reviews object.
+func normalizePublicReviews(v any, repo string, n int64, head, author string) *publicReviews {
+	o := asObj(v)
+	if o == nil {
+		return nil
+	}
+	p := &publicReviews{Reviews: []publicReview{}}
+	if _, ok := positive(o["verified_count"]); !ok || head == "" {
+		return p
+	}
+	if s, ok := o["head_sha"]; ok && s != nil && shaOf(s) != head {
+		return p // reviews of another commit
+	}
+	seen := map[string]bool{strings.ToLower(author): true} // one review per reviewer, none by the author
+	for _, x := range asArr(o["reviews"]) {
+		rv := asObj(x)
+		login, kind := strOr(rv["reviewer"]), strOr(rv["kind"])
+		prefix := strings.ToLower(strOr(rv["matched_sha_prefix"]))
+		if !validLogin(login) || seen[strings.ToLower(login)] || !codeRE.MatchString(kind) || !shaPrefixRE.MatchString(prefix) ||
+			!strings.HasPrefix(head, prefix) {
+			continue
+		}
+		seen[strings.ToLower(login)] = true
+		review := publicReview{Reviewer: login, Kind: kind, KindLabel: displayText(strOr(rv["kind_label"]), 80), MatchedSHAPrefix: prefix}
+		if review.KindLabel == "" {
+			review.KindLabel = kind
+		}
+		if m := reviewURLRE.FindStringSubmatch(strOr(rv["comment_url"])); m != nil && strings.EqualFold(m[1], repo) &&
+			m[2] == strconv.FormatInt(n, 10) {
+			review.CommentURL = ptr(prURL(repo, n) + "#issuecomment-" + m[3])
+		}
+		p.Reviews = append(p.Reviews, review)
+		if len(p.Reviews) == 10 {
+			break
+		}
+	}
+	p.VerifiedCount = int64(len(p.Reviews))
+	return p
 }
 
 func sameOrigin(v any, origin string) bool {
@@ -184,6 +248,7 @@ func normalizeReceipt(j any, repo string, n int64, origin string) *receipt {
 			r.VouchCommand = ptr(vouchCommand(head, false))
 		}
 	}
+	r.PublicReviews = normalizePublicReviews(o["public_reviews"], repo, n, head, derefOr(r.Author, ""))
 	if g := strOr(sec["risk_grade"]); gradeRE.MatchString(g) {
 		r.RiskGrade = g
 	}
@@ -619,11 +684,33 @@ func formatXrayTerminal(x *xray) string {
 	case x.PR != nil && x.PR.Author != nil && strings.HasSuffix(*x.PR.Author, "[bot]"):
 		lines = append(lines, "  Author standing: not computed for a bot account")
 	}
+	if r := x.Receipt; r != nil && r.PublicReviews != nil && r.PublicReviews.VerifiedCount > 0 {
+		l := "  Execution reviews: " + strconv.FormatInt(r.PublicReviews.VerifiedCount, 10) + " verified"
+		if x.ReceiptStale {
+			l += " for commit " + short(*r.HeadSHA) + ", not the head " + short(*x.PR.HeadSHA)
+		}
+		lines = append(lines, l+" ("+reviewList(r.PublicReviews, "; ", func(rv publicReview) string {
+			return "@" + rv.Reviewer + ": " + rv.KindLabel + " at " + rv.MatchedSHAPrefix
+		})+")")
+	}
 	lines = append(lines, "  Receipt: "+x.ReceiptURL)
 	if x.VouchCommand != nil {
 		lines = append(lines, "  Vouch, after reading "+commitURL(x.Repo, x.PRNumber, *x.PR.HeadSHA)+":", "    "+*x.VouchCommand)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// reviewList names the first 3 reviews, each as one(review), then how many more there are.
+func reviewList(p *publicReviews, sep string, one func(publicReview) string) string {
+	var parts []string
+	for i, rv := range p.Reviews {
+		if i == 3 {
+			parts = append(parts, "and "+strconv.Itoa(len(p.Reviews)-3)+" more")
+			break
+		}
+		parts = append(parts, one(rv))
+	}
+	return strings.Join(parts, sep)
 }
 
 func padRight(s string, n int) string {
@@ -685,6 +772,16 @@ func formatXrayMarkdown(x *xray) string {
 		}
 		out = append(out, "| Author | `"+s.Login+"` is `"+s.Tier+"`"+burst+", merge rate "+fmtRate(s.ExternalMergeRate)+
 			" outside their own repositories |")
+	}
+	if r := x.Receipt; r != nil && r.PublicReviews != nil && r.PublicReviews.VerifiedCount > 0 {
+		l := "| Execution reviews | " + strconv.FormatInt(r.PublicReviews.VerifiedCount, 10) + " verified: " +
+			reviewList(r.PublicReviews, ", ", func(rv publicReview) string {
+				return "`" + rv.Reviewer + "` (" + mdCode(rv.KindLabel, 100) + " at `" + rv.MatchedSHAPrefix + "`)"
+			})
+		if x.ReceiptStale {
+			l += " (**stale**: for commit `" + short(*r.HeadSHA) + "`)"
+		}
+		out = append(out, l+" |")
 	}
 	links := "[Receipt](" + x.ReceiptURL + ")"
 	if x.Standing != nil {

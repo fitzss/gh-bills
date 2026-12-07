@@ -209,3 +209,168 @@ func TestCheckPolicyEdges(t *testing.T) {
 		}
 	}
 }
+
+const shaF = "f0e12cb" + "ddddddddddddddddddddddddddddddddd" // 40 hex: f0e12cb, then 33 d
+
+const fbpa = "Fail-before / pass-after execution review"
+
+// reviewsWorld is xrayWorld with the pull request at head on GitHub, and a receipt at receiptHead with public_reviews.
+func reviewsWorld(t *testing.T, head, receiptHead string, reviews any) *world {
+	t.Helper()
+	w := xrayWorld(t)
+	w.api.json("/repos/octo/repo/pulls/7", 200, prJSON(t, "open", head, "alice", nil))
+	w.origin.json("/octo/repo/pull/7", 200, mustJSON(t, map[string]any{"protocol": "gitbills-receipt/1", "verdict": "ready_for_review",
+		"state": "open", "head_sha": receiptHead, "author": "alice", "security": map[string]any{"risk_grade": "A", "signal_count": 0},
+		"public_reviews": reviews}))
+	return w
+}
+
+// review is one entry of public_reviews as gitbills.com writes it (gitbills-public-reviews/1).
+func review(login, kind, label, prefix, url string) map[string]any {
+	return map[string]any{"comment_id": 3051, "comment_url": url, "reviewer": login, "reviewer_id": 108477283, "kind": kind,
+		"kind_label": label, "matched_sha_prefix": prefix, "created_at": "2026-12-06T10:00:00Z"}
+}
+
+func TestXrayShowsVerifiedPublicReviews(t *testing.T) {
+	w := reviewsWorld(t, shaF, shaF, map[string]any{"protocol": "gitbills-public-reviews/1", "head_sha": shaF, "verified_count": 1,
+		"reviews": []any{review("fitzss", "fail_before_pass_after", fbpa, "f0e12cb", "https://github.com/Octo/Repo/pull/7#issuecomment-3051")}})
+	if code := w.main("octo/repo#7"); code != 0 {
+		t.Fatalf("exit %d: %s", code, w.err.String())
+	}
+	out := w.out.String()
+	contains(t, out, "    Passport: "+w.origin.URL+"/contributors/alice\n"+
+		"  Execution reviews: 1 verified (@fitzss: Fail-before / pass-after execution review at f0e12cb)\n"+
+		"  Receipt: "+w.origin.URL+"/octo/repo/pull/7")
+	lacks(t, out, "Stale")
+
+	if code := w.main("octo/repo#7", "--json"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	var x xray
+	if err := json.Unmarshal(w.out.Bytes(), &x); err != nil {
+		t.Fatal(err)
+	}
+	want := &publicReviews{VerifiedCount: 1, Reviews: []publicReview{{Reviewer: "fitzss", Kind: "fail_before_pass_after",
+		KindLabel: fbpa, MatchedSHAPrefix: "f0e12cb", CommentURL: ptr("https://github.com/octo/repo/pull/7#issuecomment-3051")}}}
+	if x.Receipt == nil || mustJSON(t, x.Receipt.PublicReviews) != mustJSON(t, want) {
+		t.Fatalf("public_reviews: %s", w.out.String())
+	}
+
+	if code := w.main("octo/repo#7", "--markdown"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	contains(t, w.out.String(), "| Execution reviews | 1 verified: `fitzss` (`"+fbpa+"` at `f0e12cb`) |")
+}
+
+// Only well-formed reviews of the head commit count: one per reviewer, none by the author, no bot, no older commit, no
+// short prefix; the label reaches the terminal through displayText, and a comment URL elsewhere is dropped.
+func TestXrayPublicReviewsAreCheckedAndSanitized(t *testing.T) {
+	hostileLabel := "Execution proof \x1b[31m(gitbills-proof/1)" + rlo + "\n"
+	w := reviewsWorld(t, shaF, shaF, map[string]any{"head_sha": shaF, "verified_count": 12, "reviews": []any{
+		review("fitzss", "fail_before_pass_after", fbpa, "f0e12cb", "https://github.com/octo/repo/pull/7#issuecomment-1"),
+		review("bob-2", "gitbills_proof", hostileLabel, "F0E12CBDDDD", "https://evil.example/octo/repo/pull/7#issuecomment-2"),
+		review("alice", "scout_cosign", "Public co-sign (--scout)", "f0e12cb", ""),
+		review("ALICE", "scout_cosign", "Public co-sign (--scout)", "f0e12cb", ""),
+		review("FitzSS", "scout_cosign", "Public co-sign (--scout)", "f0e12cb", ""),
+		review("dependabot[bot]", "scout_cosign", "x", "f0e12cb", ""),
+		review("old-review", "fail_before_pass_after", fbpa, "bbbbbbb", ""),
+		review("short-prefix", "fail_before_pass_after", fbpa, "f0e12c", ""),
+		review("evil\x1b[2J", "fail_before_pass_after", fbpa, "f0e12cb", ""),
+		review("bad-kind", "Fail\x1b", fbpa, "f0e12cb", ""),
+		"junk", 5, nil,
+		review("carol", "scout_cosign", "Public co-sign (--scout)", "f0e12cbd", "https://github.com/octo/repo/pull/8#issuecomment-3"),
+		review("dave", "fail_before_pass_after", "", "f0e12cb", ""),
+		review("erin", "fail_before_pass_after", fbpa, shaF, ""),
+	}})
+	if code := w.main("octo/repo#7"); code != 0 {
+		t.Fatalf("exit %d: %s", code, w.err.String())
+	}
+	out := w.out.String()
+	assertSafeTerminal(t, out)
+	contains(t, out, "  Execution reviews: 5 verified (@fitzss: "+fbpa+" at f0e12cb; "+
+		"@bob-2: Execution proof [U+001B][31m(gitbills-proof/1)[U+202E] at f0e12cbdddd; @carol: Public co-sign (--scout) at f0e12cbd; and 2 more)")
+	lacks(t, out, "evil", "\x1b", "@alice: Public", "@ALICE", "@FitzSS", "old-review", "short-prefix", "bad-kind", "dependabot")
+
+	if code := w.main("octo/repo#7", "--json"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	assertASCII(t, w.out.String())
+	var x xray
+	if err := json.Unmarshal(w.out.Bytes(), &x); err != nil {
+		t.Fatal(err)
+	}
+	p := x.Receipt.PublicReviews
+	if p == nil || p.VerifiedCount != 5 || len(p.Reviews) != 5 || p.Reviews[1].CommentURL != nil || p.Reviews[2].CommentURL != nil ||
+		*p.Reviews[0].CommentURL != "https://github.com/octo/repo/pull/7#issuecomment-1" || p.Reviews[3].KindLabel != "fail_before_pass_after" ||
+		p.Reviews[4].MatchedSHAPrefix != shaF {
+		t.Fatalf("public_reviews: %s", mustJSON(t, p))
+	}
+
+	if code := w.main("octo/repo#7", "--markdown"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	md := w.out.String()
+	assertSafeTerminal(t, md)
+	contains(t, md, "| Execution reviews | 5 verified: `fitzss` (`"+fbpa+"` at `f0e12cb`), "+
+		"`bob-2` (`Execution proof [U+001B][31m(gitbills-proof/1)[U+202E]` at `f0e12cbdddd`), "+
+		"`carol` (`Public co-sign (--scout)` at `f0e12cbd`), and 2 more |")
+}
+
+// Reviews of the receipt's commit say so when GitHub's head has moved on since.
+func TestXrayPublicReviewsOfAnOlderCommit(t *testing.T) {
+	w := reviewsWorld(t, shaA, shaB, map[string]any{"head_sha": shaB, "verified_count": 1,
+		"reviews": []any{review("fitzss", "fail_before_pass_after", fbpa, "bbbbbbb", "")}})
+	if code := w.main("octo/repo#7"); code != 0 {
+		t.Fatalf("exit %d: %s", code, w.err.String())
+	}
+	contains(t, w.out.String(), "  Stale: the receipt is for commit bbbbbbbbbbbb",
+		"  Execution reviews: 1 verified for commit bbbbbbbbbbbb, not the head aaaaaaaaaaaa (@fitzss: "+fbpa+" at bbbbbbb)")
+	if code := w.main("octo/repo#7", "--markdown"); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	contains(t, w.out.String(), "| Execution reviews | 1 verified: `fitzss` (`"+fbpa+"` at `bbbbbbb`) (**stale**: for commit `bbbbbbbbbbbb`) |")
+}
+
+// No line without a verified review: public_reviews absent, null, empty, malformed, or about another commit.
+func TestXrayWithoutPublicReviews(t *testing.T) {
+	one := []any{review("fitzss", "fail_before_pass_after", fbpa, "f0e12cb", "")}
+	cases := map[string]struct {
+		receiptHead string
+		reviews     any
+		wantNull    bool
+	}{
+		"absent":           {shaF, "<absent>", true},
+		"null":             {shaF, nil, true},
+		"not an object":    {shaF, []any{one}, true},
+		"zero":             {shaF, map[string]any{"head_sha": shaF, "verified_count": 0, "reviews": []any{}}, false},
+		"count as text":    {shaF, map[string]any{"head_sha": shaF, "verified_count": "1", "reviews": one}, false},
+		"negative count":   {shaF, map[string]any{"head_sha": shaF, "verified_count": -1, "reviews": one}, false},
+		"another head":     {shaF, map[string]any{"head_sha": shaB, "verified_count": 1, "reviews": one}, false},
+		"reviews not list": {shaF, map[string]any{"head_sha": shaF, "verified_count": 1, "reviews": "fitzss"}, false},
+		"no receipt head":  {"", map[string]any{"verified_count": 1, "reviews": one}, false},
+	}
+	for name, c := range cases {
+		w := reviewsWorld(t, shaF, c.receiptHead, c.reviews)
+		if c.reviews == "<absent>" {
+			w.origin.json("/octo/repo/pull/7", 200, mustJSON(t, map[string]any{"verdict": "ready_for_review", "head_sha": shaF}))
+		}
+		if code := w.main("octo/repo#7"); code != 0 {
+			t.Fatalf("%s: exit %d: %s", name, code, w.err.String())
+		}
+		lacks(t, w.out.String(), "Execution reviews")
+		if code := w.main("octo/repo#7", "--markdown"); code != 0 {
+			t.Fatalf("%s: exit %d", name, code)
+		}
+		lacks(t, w.out.String(), "Execution reviews")
+		if code := w.main("octo/repo#7", "--json"); code != 0 {
+			t.Fatalf("%s: exit %d", name, code)
+		}
+		var x xray
+		if err := json.Unmarshal(w.out.Bytes(), &x); err != nil || x.Receipt == nil {
+			t.Fatalf("%s: %v %s", name, err, w.out.String())
+		}
+		if p := x.Receipt.PublicReviews; (p == nil) != c.wantNull || (p != nil && (p.VerifiedCount != 0 || len(p.Reviews) != 0)) {
+			t.Fatalf("%s: public_reviews %s", name, mustJSON(t, p))
+		}
+	}
+}

@@ -3,19 +3,19 @@
 # gh extension install . in a checkout). Release installs run the prebuilt binary and never read this file.
 #
 # Order: gh-bills.exe next to this file (Windows), else a Go build of this checkout (Go on PATH), else the gitbills
-# CLI for the commands it shares: gitbills on PATH, then uvx, then npx, at GITBILLS_CLI_VERSION (default 0.2.2).
+# CLI for the commands it shares: gitbills on PATH, then uvx, then npx, at GITBILLS_CLI_VERSION (default 0.3.0).
 # Every argument stays one quoted word, and no program is taken from the working folder or the checkout around it.
 set -eu
 set -f
 
-ver=${GITBILLS_CLI_VERSION:-0.2.2}
+ver=${GITBILLS_CLI_VERSION:-0.3.0}
 case $ver in
   *[!0-9.]* | .* | *. | *..* | *.*.*.*) bad=1 ;;
   *.*.*) bad= ;;
   *) bad=1 ;;
 esac
 if [ -n "$bad" ]; then
-  echo "gh bills: GITBILLS_CLI_VERSION must be a release such as 0.2.2" >&2
+  echo "gh bills: GITBILLS_CLI_VERSION must be a release such as 0.3.0" >&2
   exit 2
 fi
 
@@ -133,6 +133,26 @@ run_gitbills() {
   exit 1
 }
 
+# scrub COMMAND: the preflight sends nothing, so gitbills gets no GitHub credential; prove runs the checkout's tests,
+# so it gets no variable named like a credential at all (the names gh bills' credentialRE matches, in any case).
+scrub() {
+  unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
+  if [ "$1" = prove ]; then
+    names=$(awk 'BEGIN { for (k in ENVIRON) if (k ~ /^[A-Za-z_][A-Za-z0-9_]*$/ &&
+      toupper(k) ~ /(TOKEN|SECRET|SECRET_KEY|ACCESS_KEY|PRIVATE_KEY|API_?KEY|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?)$/) print k }') || {
+      echo "gh bills: prove needs awk to keep credentials out of the tests" >&2
+      exit 1
+    }
+    _ifs=$IFS
+    IFS='
+'
+    for _name in $names; do
+      unset "$_name"
+    done
+    IFS=$_ifs
+  fi
+}
+
 # current_repo prints GH_REPO, else the repository gh resolves for this checkout.
 current_repo() {
   if [ -n "${GH_REPO-}" ]; then
@@ -154,14 +174,18 @@ case ${1-} in
     echo "  gh bills [OWNER/REPO] [--json | --markdown]      gitbills triage"
     echo "  gh bills N | OWNER/REPO#N | PR-URL               gitbills receipt"
     echo "  gh bills standing LOGIN | policy [OWNER/REPO] | preflight [ARGS...]"
+    echo "  gh bills prove [ARGS...] -- PROGRAM [ARGS...]    gitbills prove (gitbills 0.3.0 or later)"
     echo "  gh bills vouch N | OWNER/REPO#N SHA [--scout] [--post]"
     echo "  gh bills url [N | OWNER/REPO | OWNER/REPO#N]      a gitbills.com link (GITBILLS_ORIGIN needs Go)"
     echo "Install Go (https://go.dev/dl/) for the full extension, or a release: gh extension install fitzss/gh-bills"
     exit 0 ;;
   -v | --version | version)
-    echo "gh-bills 0.1.0 (source install; gitbills $ver runs the commands)"
+    echo "gh-bills 0.2.0 (source install; gitbills $ver runs the commands)"
     exit 0 ;;
-  preflight | policy | standing)
+  preflight | prove)
+    scrub "$1"
+    run_gitbills "$@" ;;
+  policy | standing)
     run_gitbills "$@" ;;
   vouch)
     shift

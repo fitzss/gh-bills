@@ -163,5 +163,8 @@ func TestLauncherNeverUsesAShell(t *testing.T) {
 			t.Fatalf("the launcher contains %q", bad)
 		}
 	}
-	contains(t, s, `exec "$bin" "$@"`, "gitbills==$ver", "github:fitzss/gitbills#v$ver", "0.2.2")
+	contains(t, s, `exec "$bin" "$@"`, "gitbills==$ver", "github:fitzss/gitbills#v$ver")
+	// A release bumps both together: the launcher's version line and default pin are app.go's.
+	contains(t, s, "ver=${GITBILLS_CLI_VERSION:-"+defaultCLIVersion+"}", "such as "+defaultCLIVersion+`"`,
+		`echo "gh-bills `+version+` (source install`)
 }

@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.1.0"
+	version           = "0.2.0"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.2.2"
+	defaultCLIVersion = "0.3.0"
 	userAgent         = "gh-bills/" + version
 )
 
@@ -37,6 +37,10 @@ Usage:
   gh bills preflight [ARGS...]
       gitbills preflight, offline: gitbills on PATH, else uvx --from gitbills==VERSION, else npx
       (VERSION is GITBILLS_CLI_VERSION, default ` + defaultCLIVersion + `). gh bills preflight --help lists its options.
+  gh bills prove [ARGS...] -- PROGRAM [ARGS...]
+      gitbills prove (` + proveSince + ` or later), found as for preflight: in a temporary worktree, PROGRAM must fail on the
+      merge base with only the change's tests, then pass with the whole change merged onto the current base. It runs
+      the checkout's code, so no variable named like a credential goes with it. gh bills prove --help lists its options.
   gh bills vouch N | OWNER/REPO#N | PR-URL [SHA] [--scout] [--post]
       The /gitbills vouch comment for the pull request's exact head commit. With SHA it is checked against the
       head first; --post (SHA required) posts it with gh pr comment while that commit is still the head.
@@ -163,7 +167,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "vouch", "url":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -176,6 +180,8 @@ func (a *app) main(args []string) int {
 		code, err = a.cmdPolicy(rest)
 	case "preflight":
 		code, err = a.cmdPreflight(rest)
+	case "prove":
+		code, err = a.cmdProve(rest)
 	case "vouch":
 		code, err = a.cmdVouch(rest)
 	case "url":
