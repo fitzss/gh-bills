@@ -3,19 +3,19 @@
 # gh extension install . in a checkout). Release installs run the prebuilt binary and never read this file.
 #
 # Order: gh-bills.exe next to this file (Windows), else a Go build of this checkout (Go on PATH), else the gitbills
-# CLI for the commands it shares: gitbills on PATH, then uvx, then npx, at GITBILLS_CLI_VERSION (default 0.4.0).
+# CLI for the commands it shares: gitbills on PATH, then uvx, then npx, at GITBILLS_CLI_VERSION (default 0.5.0).
 # Every argument stays one quoted word, and no program is taken from the working folder or the checkout around it.
 set -eu
 set -f
 
-ver=${GITBILLS_CLI_VERSION:-0.4.0}
+ver=${GITBILLS_CLI_VERSION:-0.5.0}
 case $ver in
   *[!0-9.]* | .* | *. | *..* | *.*.*.*) bad=1 ;;
   *.*.*) bad= ;;
   *) bad=1 ;;
 esac
 if [ -n "$bad" ]; then
-  echo "gh bills: GITBILLS_CLI_VERSION must be a release such as 0.4.0" >&2
+  echo "gh bills: GITBILLS_CLI_VERSION must be a release such as 0.5.0" >&2
   exit 2
 fi
 
@@ -180,12 +180,12 @@ case ${1-} in
     echo "Install Go (https://go.dev/dl/) for the full extension, or a release: gh extension install fitzss/gh-bills"
     exit 0 ;;
   -v | --version | version)
-    echo "gh-bills 0.2.4 (source install; gitbills $ver runs the commands)"
+    echo "gh-bills 0.2.5 (source install; gitbills $ver runs the commands)"
     exit 0 ;;
   preflight | prove)
     scrub "$1"
     run_gitbills "$@" ;;
-  policy | standing | hook | id | endorse | credit)
+  policy | standing | hook | id | endorse | credit | bill)
     run_gitbills "$@" ;;
   vouch)
     shift
