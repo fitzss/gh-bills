@@ -137,7 +137,7 @@ func TestLauncherBuildsWithGoAndReusesTheBuild(t *testing.T) {
 func TestLauncherPinsAndFallsBack(t *testing.T) {
 	l := newLauncher(t)
 	l.fake("uvx", "0")
-	if out, _, code := l.run("standing", "x"); code != 0 || out != "[--from][gitbills==0.3.2][gitbills][standing][x]" {
+	if out, _, code := l.run("standing", "x"); code != 0 || out != "[--from][gitbills==0.3.3][gitbills][standing][x]" {
 		t.Fatalf("uvx: %d %q", code, out)
 	}
 	l.env["GITBILLS_CLI_VERSION"] = "0.3.1"
@@ -155,7 +155,7 @@ func TestLauncherPinsAndFallsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.fake("npx", "0")
-	if out, _, _ := l.run("standing", "x"); out != "[--yes][github:fitzss/gitbills#v0.3.2][standing][x]" {
+	if out, _, _ := l.run("standing", "x"); out != "[--yes][github:fitzss/gitbills#v0.3.3][standing][x]" {
 		t.Fatalf("npx: %q", out)
 	}
 	// A failing Go build falls back to gitbills; a gitbills in the working folder never runs.
@@ -166,7 +166,7 @@ func TestLauncherPinsAndFallsBack(t *testing.T) {
 	}
 	out, errText, code := l.run("standing", "x")
 	if code != 0 || !strings.Contains(errText, "go build failed") || !strings.HasPrefix(out, "[build][-trimpath][-o]") ||
-		!strings.HasSuffix(out, "[--yes][github:fitzss/gitbills#v0.3.2][standing][x]") || strings.Contains(out, "planted") {
+		!strings.HasSuffix(out, "[--yes][github:fitzss/gitbills#v0.3.3][standing][x]") || strings.Contains(out, "planted") {
 		t.Fatalf("go fallback: %d %q %q", code, out, errText)
 	}
 	if err := os.Remove(filepath.Join(l.bin, "npx")); err != nil {
@@ -226,7 +226,7 @@ func TestLauncherProveKeepsCredentialsOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.fake("uvx", "0")
-	if out, _, code := l.run("prove", "--", "pytest", "-q"); code != 0 || out != "[--from][gitbills==0.3.2][gitbills][prove][--][pytest][-q]" {
+	if out, _, code := l.run("prove", "--", "pytest", "-q"); code != 0 || out != "[--from][gitbills==0.3.3][gitbills][prove][--][pytest][-q]" {
 		t.Fatalf("uvx: %d %q", code, out)
 	}
 }
