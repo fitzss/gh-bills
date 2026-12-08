@@ -101,7 +101,7 @@ func TestProveNeedsGitbills030(t *testing.T) {
 	}
 	for _, v := range []string{"0.3", "v0.3.0", "0.3.0; rm -rf /", "latest", "0.3.0 "} {
 		h.env["GITBILLS_CLI_VERSION"] = v
-		if code := h.main("prove"); code != 2 || len(h.runs) != 0 || !strings.Contains(h.err.String(), "must be a release such as 0.3.3") {
+		if code := h.main("prove"); code != 2 || len(h.runs) != 0 || !strings.Contains(h.err.String(), "must be a release such as 0.4.0") {
 			t.Fatalf("%q: exit %d, %d run(s): %q", v, code, len(h.runs), h.err.String())
 		}
 	}
@@ -119,7 +119,7 @@ func TestProveNeedsGitbills030(t *testing.T) {
 		t.Fatalf("no runner, old pin: exit %d: %q", code, h.err.String())
 	}
 	delete(h.env, "GITBILLS_CLI_VERSION")
-	if code := h.main("prove"); code != 1 || !strings.Contains(h.err.String(), "pip install gitbills==0.3.3") {
+	if code := h.main("prove"); code != 1 || !strings.Contains(h.err.String(), "pip install gitbills==0.4.0") {
 		t.Fatalf("no runner: exit %d: %q", code, h.err.String())
 	}
 }
@@ -135,7 +135,7 @@ func TestProveFallsBackToNpx(t *testing.T) {
 	if code := h.main("prove", "--json", "--", "npm", "test"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.err.String())
 	}
-	want := mustJSON(t, []string{cli, "--yes", "github:fitzss/gitbills#v0.3.3", "prove", "--json", "--", "npm", "test"})
+	want := mustJSON(t, []string{cli, "--yes", "github:fitzss/gitbills#v0.4.0", "prove", "--json", "--", "npm", "test"})
 	if path, argv := preflightArgv(t, h); path != node || argv != want {
 		t.Fatalf("node: %s %s", path, argv)
 	}
@@ -149,7 +149,7 @@ func TestProveFallsBackToNpx(t *testing.T) {
 	if code := h.main("prove", "--", "npm", "test"); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	if path, argv := preflightArgv(t, h); path != npx || argv != `["--yes","github:fitzss/gitbills#v0.3.3","prove","--","npm","test"]` {
+	if path, argv := preflightArgv(t, h); path != npx || argv != `["--yes","github:fitzss/gitbills#v0.4.0","prove","--","npm","test"]` {
 		t.Fatalf("npx: %s %s", path, argv)
 	}
 }
@@ -179,10 +179,30 @@ func TestHelpAndVersionNameProve(t *testing.T) {
 	if code := h.main("--help"); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	contains(t, h.out.String(), "gh bills 0.2.3: ", "gh bills prove [ARGS...] -- PROGRAM [ARGS...]", "gitbills prove (0.3.0 or later)",
-		"(VERSION is GITBILLS_CLI_VERSION, default 0.3.3)")
+	contains(t, h.out.String(), "gh bills 0.2.4: ", "gh bills prove [ARGS...] -- PROGRAM [ARGS...]", "gitbills prove (0.3.0 or later)",
+		"(VERSION is GITBILLS_CLI_VERSION, default 0.4.0)")
 	assertASCII(t, h.out.String())
-	if code := h.main("--version"); code != 0 || h.out.String() != "gh-bills 0.2.3\n" {
+	if code := h.main("--version"); code != 0 || h.out.String() != "gh-bills 0.2.4\n" {
 		t.Fatalf("version: %d %q", code, h.out.String())
+	}
+}
+
+func TestCreditIdEndorseNeedGitbills040(t *testing.T) {
+	h := newHarness(t)
+	bin := filepath.Join(realTemp(t), "bin")
+	uvx := h.plantExe(t, bin, "uvx")
+	h.env["PATH"] = bin
+	for _, sub := range []string{"id", "endorse", "credit"} {
+		h.env["GITBILLS_CLI_VERSION"] = "0.3.3"
+		if code := h.main(sub); code != 2 || !strings.Contains(h.err.String(), "needs gitbills 0.4.0 or later") {
+			t.Fatalf("%s at 0.3.3: exit %d: %q", sub, code, h.err.String())
+		}
+		delete(h.env, "GITBILLS_CLI_VERSION")
+		if code := h.main(sub, "--json"); code != 0 {
+			t.Fatalf("%s at 0.4.0: exit %d: %s", sub, code, h.err.String())
+		}
+		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.4.0", "gitbills", sub, "--json"}) {
+			t.Fatalf("%s: %s %s", sub, path, argv)
+		}
 	}
 }

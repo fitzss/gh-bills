@@ -43,7 +43,7 @@ func TestPreflightPrefersGitbillsOnPath(t *testing.T) {
 	if code := h.main("preflight", "--markdown"); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	if path, argv := preflightArgv(t, h); path != uvx || argv != `["--from","gitbills==0.3.3","gitbills","preflight","--markdown"]` {
+	if path, argv := preflightArgv(t, h); path != uvx || argv != `["--from","gitbills==0.4.0","gitbills","preflight","--markdown"]` {
 		t.Fatalf("uvx: %s %s", path, argv)
 	}
 	h.env["GITBILLS_CLI_VERSION"] = "0.3.10"
@@ -80,7 +80,7 @@ func TestPreflightFallsBackToNpx(t *testing.T) {
 	if code := h.main("preflight", "--diff", "-"); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	if path, argv := preflightArgv(t, h); path != npx || argv != `["--yes","github:fitzss/gitbills#v0.3.3","preflight","--diff","-"]` {
+	if path, argv := preflightArgv(t, h); path != npx || argv != `["--yes","github:fitzss/gitbills#v0.4.0","preflight","--diff","-"]` {
 		t.Fatalf("npx: %s %s", path, argv)
 	}
 }
@@ -98,7 +98,7 @@ func TestPreflightOnWindowsRunsNpxThroughNode(t *testing.T) {
 	if code := h.main("preflight", "--json"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.err.String())
 	}
-	if path, argv := preflightArgv(t, h); path != node || argv != mustJSON(t, []string{cli, "--yes", "github:fitzss/gitbills#v0.3.3", "preflight", "--json"}) {
+	if path, argv := preflightArgv(t, h); path != node || argv != mustJSON(t, []string{cli, "--yes", "github:fitzss/gitbills#v0.4.0", "preflight", "--json"}) {
 		t.Fatalf("node: %s %s", path, argv)
 	}
 	if err := os.Remove(cli); err != nil {

@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.2.3"
+	version           = "0.2.4"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.3.3"
+	defaultCLIVersion = "0.4.0"
 	userAgent         = "gh-bills/" + version
 )
 
@@ -41,6 +41,14 @@ Usage:
       gitbills prove (` + proveSince + ` or later), found as for preflight: in a temporary worktree, PROGRAM must fail on the
       merge base with only the change's tests, then pass with the whole change merged onto the current base. It runs
       the checkout's code, so no variable named like a credential goes with it. gh bills prove --help lists its options.
+  gh bills hook [install | uninstall | status] [ARGS...]
+      Local pre-push or pre-commit preflight hook (gitbills 0.3.3 or later).
+  gh bills id [init | show | sign | verify] [ARGS...]
+      Self-sovereign secp256k1 Schnorr agent identity (gitbills 0.4.0 or later).
+  gh bills endorse [ARGS...]
+      Sign or verify peer-to-peer Bill-of-Exchange endorsements (gitbills 0.4.0 or later).
+  gh bills credit [HANDLE] [ARGS...]
+      Live peer-to-peer credit, Acceptance House cover, set-off loops and Proof-of-Work reserves (gitbills 0.4.0 or later).
   gh bills vouch N | OWNER/REPO#N | PR-URL [SHA] [--scout] [--post]
       The /gitbills vouch comment for the pull request's exact head commit. With SHA it is checked against the
       head first; --post (SHA required) posts it with gh pr comment while that commit is still the head.
@@ -167,7 +175,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "vouch", "url":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -182,6 +190,14 @@ func (a *app) main(args []string) int {
 		code, err = a.cmdPreflight(rest)
 	case "prove":
 		code, err = a.cmdProve(rest)
+	case "hook":
+		code, err = a.runGitbills("hook", "0.3.3", rest, githubCredentials)
+	case "id":
+		code, err = a.runGitbills("id", "0.4.0", rest, githubCredentials)
+	case "endorse":
+		code, err = a.runGitbills("endorse", "0.4.0", rest, githubCredentials)
+	case "credit":
+		code, err = a.runGitbills("credit", "0.4.0", rest, githubCredentials)
 	case "vouch":
 		code, err = a.cmdVouch(rest)
 	case "url":
