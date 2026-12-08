@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.2.1"
+	version           = "0.2.2"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.3.1"
+	defaultCLIVersion = "0.3.2"
 	userAgent         = "gh-bills/" + version
 )
 

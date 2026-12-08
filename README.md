@@ -82,7 +82,7 @@ a merge rate under 0.25), next to the gitbills.com passport. Public GitHub data 
 
 `gh bills preflight [ARGS...]` runs `gitbills preflight` with your arguments: the 14 security rules, the slop
 heuristics and the AGENTS.md policy, offline, on this checkout's change. It runs `gitbills` from PATH, else
-`uvx --from gitbills==0.3.1 gitbills`, else `npx --yes github:fitzss/gitbills#v0.3.1` (on Windows, node with npm's
+`uvx --from gitbills==0.3.2 gitbills`, else `npx --yes github:fitzss/gitbills#v0.3.2` (on Windows, node with npm's
 `npx-cli.js`). `GITBILLS_CLI_VERSION=X.Y.Z` picks another release. `gh bills preflight --help` lists its options.
 The preflight sends nothing, so it runs without `GH_TOKEN` or `GITHUB_TOKEN` in its environment (its `--author`
 standing lookup goes out unauthenticated).
@@ -128,7 +128,7 @@ pull request is closed. `--scout` adds a Scout co-sign.
 | `GH_TOKEN`, `GITHUB_TOKEN` | the GitHub token; without one, gh bills asks `gh auth token` |
 | `GITBILLS_ORIGIN` | another gitbills.com: `https://HOST[:PORT]`, or `http://localhost[:PORT]`; no path or credentials |
 | `GITBILLS_GITHUB_API` | another GitHub API base (GitHub Enterprise: `https://HOST/api/v3`) |
-| `GITBILLS_CLI_VERSION` | the gitbills release `gh bills preflight` and `prove` run through uvx or npx (default 0.3.1) |
+| `GITBILLS_CLI_VERSION` | the gitbills release `gh bills preflight` and `prove` run through uvx or npx (default 0.3.2) |
 | `GH_PATH` | the gh program to use for `gh auth token` and `vouch --post` |
 
 Exit codes: 0 done; 1 refused, or a remote failure; 2 invalid usage or input. `gh bills policy` exits 1 when there is
