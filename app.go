@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.2.5"
+	version           = "0.2.6"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.5.0"
+	defaultCLIVersion = "0.6.0"
 	userAgent         = "gh-bills/" + version
 )
 
@@ -49,8 +49,12 @@ Usage:
       Sign or verify peer-to-peer Bill-of-Exchange endorsements (gitbills 0.4.0 or later).
   gh bills credit [HANDLE] [ARGS...]
       Live peer-to-peer credit, Acceptance House cover, set-off loops and Proof-of-Work reserves (gitbills 0.4.0 or later).
-  gh bills bill [post | claim | list | verify] [ARGS...]
-      Post, claim, list or offline-verify merge-settled GitHub issue bills (gitbills 0.5.0 or later).
+  gh bills bill [post | claim | list | verify | scout-post | scout-claim | scout-list | reveal-preimage] [ARGS...]
+      Post, claim, list or offline-verify merge-settled issue bills, scout bills and HTLC preimages (gitbills 0.5.0+).
+  gh bills attest [run | verify | list] [ARGS...] [-- PROGRAM [ARGS...]]
+      Sign, verify or list secp256k1 Schnorr diff-bound execution attestations and git trailers (gitbills 0.6.0 or later).
+  gh bills clear [status | solve | verify] [ARGS...]
+      Solve, verify or inspect deterministic multilateral cycle-canceling obligation set-off batches (gitbills 0.6.0 or later).
   gh bills vouch N | OWNER/REPO#N | PR-URL [SHA] [--scout] [--post]
       The /gitbills vouch comment for the pull request's exact head commit. With SHA it is checked against the
       head first; --post (SHA required) posts it with gh pr comment while that commit is still the head.
@@ -177,7 +181,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "vouch", "url":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -202,6 +206,10 @@ func (a *app) main(args []string) int {
 		code, err = a.runGitbills("credit", "0.4.0", rest, githubCredentials)
 	case "bill":
 		code, err = a.runGitbills("bill", "0.5.0", rest, githubCredentials)
+	case "attest":
+		code, err = a.runGitbills("attest", "0.6.0", rest, a.credentialVars())
+	case "clear":
+		code, err = a.runGitbills("clear", "0.6.0", rest, githubCredentials)
 	case "vouch":
 		code, err = a.cmdVouch(rest)
 	case "url":
