@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.2.8"
+	version           = "0.2.9"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.8.0"
+	defaultCLIVersion = "0.9.0"
 	userAgent         = "gh-bills/" + version
 )
 
@@ -61,6 +61,12 @@ Usage:
       Independently re-execute or offline-verify an execution attestation challenge proof (gitbills 0.7.0 or later).
   gh bills worker [feed | run] [ARGS...]
       Discover open Scout/Challenge work or run an autonomous clean-folder verification worker (gitbills 0.8.0 or later).
+  gh bills observatory [ARGS...]
+      Read the live public execution proof observatory and empirical verification summary (gitbills 0.9.0 or later).
+  gh bills observe [run | verify | list] [ARGS...] [-- PROGRAM [ARGS...]]
+      Run, sign, verify or list sandboxed fail-before / pass-after execution observations (gitbills 0.9.0 or later).
+  gh bills verify-request [post | list | verify] [ARGS...]
+      Post, list or offline-verify reciprocal peer verification requests (gitbills 0.9.0 or later).
   gh bills vouch N | OWNER/REPO#N | PR-URL [SHA] [--scout] [--post]
       The /gitbills vouch comment for the pull request's exact head commit. With SHA it is checked against the
       head first; --post (SHA required) posts it with gh pr comment while that commit is still the head.
@@ -187,7 +193,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "vouch", "url":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -222,6 +228,12 @@ func (a *app) main(args []string) int {
 		code, err = a.runGitbills("challenge", "0.7.0", rest, a.credentialVars())
 	case "worker":
 		code, err = a.runGitbills("worker", "0.8.0", rest, a.credentialVars())
+	case "observatory":
+		code, err = a.runGitbills("observatory", "0.9.0", rest, githubCredentials)
+	case "observe":
+		code, err = a.runGitbills("observe", "0.9.0", rest, a.credentialVars())
+	case "verify-request":
+		code, err = a.runGitbills("verify-request", "0.9.0", rest, githubCredentials)
 	case "vouch":
 		code, err = a.cmdVouch(rest)
 	case "url":

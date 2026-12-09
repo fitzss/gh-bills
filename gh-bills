@@ -3,19 +3,19 @@
 # gh extension install . in a checkout). Release installs run the prebuilt binary and never read this file.
 #
 # Order: gh-bills.exe next to this file (Windows), else a Go build of this checkout (Go on PATH), else the gitbills
-# CLI for the commands it shares: gitbills on PATH, then uvx, then npx, at GITBILLS_CLI_VERSION (default 0.8.0).
+# CLI for the commands it shares: gitbills on PATH, then uvx, then npx, at GITBILLS_CLI_VERSION (default 0.9.0).
 # Every argument stays one quoted word, and no program is taken from the working folder or the checkout around it.
 set -eu
 set -f
 
-ver=${GITBILLS_CLI_VERSION:-0.8.0}
+ver=${GITBILLS_CLI_VERSION:-0.9.0}
 case $ver in
   *[!0-9.]* | .* | *. | *..* | *.*.*.*) bad=1 ;;
   *.*.*) bad= ;;
   *) bad=1 ;;
 esac
 if [ -n "$bad" ]; then
-  echo "gh bills: GITBILLS_CLI_VERSION must be a release such as 0.8.0" >&2
+  echo "gh bills: GITBILLS_CLI_VERSION must be a release such as 0.9.0" >&2
   exit 2
 fi
 
@@ -137,7 +137,7 @@ run_gitbills() {
 # so it gets no variable named like a credential at all (the names gh bills' credentialRE matches, in any case).
 scrub() {
   unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
-  if [ "$1" = prove ] || [ "$1" = attest ] || [ "$1" = scout ] || [ "$1" = challenge ] || [ "$1" = worker ]; then
+  if [ "$1" = prove ] || [ "$1" = attest ] || [ "$1" = scout ] || [ "$1" = challenge ] || [ "$1" = worker ] || [ "$1" = observe ]; then
     names=$(awk 'BEGIN { for (k in ENVIRON) if (k ~ /^[A-Za-z_][A-Za-z0-9_]*$/ &&
       toupper(k) ~ /(TOKEN|SECRET|SECRET_KEY|ACCESS_KEY|PRIVATE_KEY|API_?KEY|PASSWORD|PASSWD|PASSPHRASE|CREDENTIALS?)$/) print k }') || {
       echo "gh bills: $1 needs awk to keep credentials out of the tests" >&2
@@ -180,9 +180,9 @@ case ${1-} in
     echo "Install Go (https://go.dev/dl/) for the full extension, or a release: gh extension install fitzss/gh-bills"
     exit 0 ;;
   -v | --version | version)
-    echo "gh-bills 0.2.8 (source install; gitbills $ver runs the commands)"
+    echo "gh-bills 0.2.9 (source install; gitbills $ver runs the commands)"
     exit 0 ;;
-  preflight | prove | attest | scout | challenge | worker)
+  preflight | prove | attest | scout | challenge | worker | observe | observatory | verify-request)
     scrub "$1"
     run_gitbills "$@" ;;
   policy | standing | hook | id | endorse | credit | bill | clear)
