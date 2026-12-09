@@ -101,7 +101,7 @@ func TestProveNeedsGitbills030(t *testing.T) {
 	}
 	for _, v := range []string{"0.3", "v0.3.0", "0.3.0; rm -rf /", "latest", "0.3.0 "} {
 		h.env["GITBILLS_CLI_VERSION"] = v
-		if code := h.main("prove"); code != 2 || len(h.runs) != 0 || !strings.Contains(h.err.String(), "must be a release such as 0.9.0") {
+		if code := h.main("prove"); code != 2 || len(h.runs) != 0 || !strings.Contains(h.err.String(), "must be a release such as 0.10.0") {
 			t.Fatalf("%q: exit %d, %d run(s): %q", v, code, len(h.runs), h.err.String())
 		}
 	}
@@ -119,7 +119,7 @@ func TestProveNeedsGitbills030(t *testing.T) {
 		t.Fatalf("no runner, old pin: exit %d: %q", code, h.err.String())
 	}
 	delete(h.env, "GITBILLS_CLI_VERSION")
-	if code := h.main("prove"); code != 1 || !strings.Contains(h.err.String(), "pip install gitbills==0.9.0") {
+	if code := h.main("prove"); code != 1 || !strings.Contains(h.err.String(), "pip install gitbills==0.10.0") {
 		t.Fatalf("no runner: exit %d: %q", code, h.err.String())
 	}
 }
@@ -135,7 +135,7 @@ func TestProveFallsBackToNpx(t *testing.T) {
 	if code := h.main("prove", "--json", "--", "npm", "test"); code != 0 {
 		t.Fatalf("exit %d: %s", code, h.err.String())
 	}
-	want := mustJSON(t, []string{cli, "--yes", "github:fitzss/gitbills#v0.9.0", "prove", "--json", "--", "npm", "test"})
+	want := mustJSON(t, []string{cli, "--yes", "github:fitzss/gitbills#v0.10.0", "prove", "--json", "--", "npm", "test"})
 	if path, argv := preflightArgv(t, h); path != node || argv != want {
 		t.Fatalf("node: %s %s", path, argv)
 	}
@@ -149,7 +149,7 @@ func TestProveFallsBackToNpx(t *testing.T) {
 	if code := h.main("prove", "--", "npm", "test"); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	if path, argv := preflightArgv(t, h); path != npx || argv != `["--yes","github:fitzss/gitbills#v0.9.0","prove","--","npm","test"]` {
+	if path, argv := preflightArgv(t, h); path != npx || argv != `["--yes","github:fitzss/gitbills#v0.10.0","prove","--","npm","test"]` {
 		t.Fatalf("npx: %s %s", path, argv)
 	}
 }
@@ -179,10 +179,11 @@ func TestHelpAndVersionNameProve(t *testing.T) {
 	if code := h.main("--help"); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	contains(t, h.out.String(), "gh bills 0.2.9: ", "gh bills prove [ARGS...] -- PROGRAM [ARGS...]", "gitbills prove (0.3.0 or later)",
-		"(VERSION is GITBILLS_CLI_VERSION, default 0.9.0)")
+	contains(t, h.out.String(), "gh bills 0.2.10: ", "gh bills prove [ARGS...] -- PROGRAM [ARGS...]", "gitbills prove (0.3.0 or later)",
+		"(VERSION is GITBILLS_CLI_VERSION, default 0.10.0)", "gh bills house [register | list | verify] [ARGS...]",
+		"gh bills node [run] [ARGS...]")
 	assertASCII(t, h.out.String())
-	if code := h.main("--version"); code != 0 || h.out.String() != "gh-bills 0.2.9\n" {
+	if code := h.main("--version"); code != 0 || h.out.String() != "gh-bills 0.2.10\n" {
 		t.Fatalf("version: %d %q", code, h.out.String())
 	}
 }
@@ -199,9 +200,9 @@ func TestCreditIdEndorseBillAttestAndClearMinimumVersions(t *testing.T) {
 		}
 		delete(h.env, "GITBILLS_CLI_VERSION")
 		if code := h.main(sub, "--json"); code != 0 {
-			t.Fatalf("%s at 0.9.0: exit %d: %s", sub, code, h.err.String())
+			t.Fatalf("%s at 0.10.0: exit %d: %s", sub, code, h.err.String())
 		}
-		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.9.0", "gitbills", sub, "--json"}) {
+		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.10.0", "gitbills", sub, "--json"}) {
 			t.Fatalf("%s: %s %s", sub, path, argv)
 		}
 	}
@@ -211,9 +212,9 @@ func TestCreditIdEndorseBillAttestAndClearMinimumVersions(t *testing.T) {
 	}
 	delete(h.env, "GITBILLS_CLI_VERSION")
 	if code := h.main("bill", "list", "--json"); code != 0 {
-		t.Fatalf("bill at 0.9.0: exit %d: %s", code, h.err.String())
+		t.Fatalf("bill at 0.10.0: exit %d: %s", code, h.err.String())
 	}
-	if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.9.0", "gitbills", "bill", "list", "--json"}) {
+	if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.10.0", "gitbills", "bill", "list", "--json"}) {
 		t.Fatalf("bill: %s %s", path, argv)
 	}
 	for _, sub := range []string{"attest", "clear"} {
@@ -224,12 +225,12 @@ func TestCreditIdEndorseBillAttestAndClearMinimumVersions(t *testing.T) {
 		delete(h.env, "GITBILLS_CLI_VERSION")
 		h.env["OPENAI_API_KEY"] = "sk_secret"
 		if code := h.main(sub, "--json"); code != 0 {
-			t.Fatalf("%s at 0.9.0: exit %d: %s", sub, code, h.err.String())
+			t.Fatalf("%s at 0.10.0: exit %d: %s", sub, code, h.err.String())
 		}
 		if sub == "attest" {
 			lacks(t, strings.Join(h.runs[0].spec.env, "\n"), "sk_secret")
 		}
-		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.9.0", "gitbills", sub, "--json"}) {
+		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.10.0", "gitbills", sub, "--json"}) {
 			t.Fatalf("%s: %s %s", sub, path, argv)
 		}
 	}
@@ -241,10 +242,10 @@ func TestCreditIdEndorseBillAttestAndClearMinimumVersions(t *testing.T) {
 		delete(h.env, "GITBILLS_CLI_VERSION")
 		h.env["OPENAI_API_KEY"] = "sk_secret"
 		if code := h.main(sub, "--json"); code != 0 {
-			t.Fatalf("%s at 0.9.0: exit %d: %s", sub, code, h.err.String())
+			t.Fatalf("%s at 0.10.0: exit %d: %s", sub, code, h.err.String())
 		}
 		lacks(t, strings.Join(h.runs[0].spec.env, "\n"), "sk_secret")
-		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.9.0", "gitbills", sub, "--json"}) {
+		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.10.0", "gitbills", sub, "--json"}) {
 			t.Fatalf("%s: %s %s", sub, path, argv)
 		}
 	}
@@ -255,10 +256,10 @@ func TestCreditIdEndorseBillAttestAndClearMinimumVersions(t *testing.T) {
 	delete(h.env, "GITBILLS_CLI_VERSION")
 	h.env["OPENAI_API_KEY"] = "sk_secret"
 	if code := h.main("worker", "feed", "--json"); code != 0 {
-		t.Fatalf("worker at 0.9.0: exit %d: %s", code, h.err.String())
+		t.Fatalf("worker at 0.10.0: exit %d: %s", code, h.err.String())
 	}
 	lacks(t, strings.Join(h.runs[0].spec.env, "\n"), "sk_secret")
-	if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.9.0", "gitbills", "worker", "feed", "--json"}) {
+	if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.10.0", "gitbills", "worker", "feed", "--json"}) {
 		t.Fatalf("worker: %s %s", path, argv)
 	}
 	for _, sub := range []string{"observatory", "observe", "verify-request"} {
@@ -270,7 +271,7 @@ func TestCreditIdEndorseBillAttestAndClearMinimumVersions(t *testing.T) {
 		h.env["GH_TOKEN"] = "gho_secret"
 		h.env["OPENAI_API_KEY"] = "sk_secret"
 		if code := h.main(sub, "--json"); code != 0 {
-			t.Fatalf("%s at 0.9.0: exit %d: %s", sub, code, h.err.String())
+			t.Fatalf("%s at 0.10.0: exit %d: %s", sub, code, h.err.String())
 		}
 		envText := strings.Join(h.runs[0].spec.env, "\n")
 		lacks(t, envText, "gho_secret")
@@ -279,7 +280,29 @@ func TestCreditIdEndorseBillAttestAndClearMinimumVersions(t *testing.T) {
 		} else {
 			contains(t, envText, "OPENAI_API_KEY=sk_secret")
 		}
-		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.9.0", "gitbills", sub, "--json"}) {
+		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.10.0", "gitbills", sub, "--json"}) {
+			t.Fatalf("%s: %s %s", sub, path, argv)
+		}
+	}
+	for _, sub := range []string{"house", "node"} {
+		h.env["GITBILLS_CLI_VERSION"] = "0.9.0"
+		if code := h.main(sub, "--json"); code != 2 || !strings.Contains(h.err.String(), "needs gitbills 0.10.0 or later") {
+			t.Fatalf("%s at 0.9.0: exit %d: %q", sub, code, h.err.String())
+		}
+		delete(h.env, "GITBILLS_CLI_VERSION")
+		h.env["GH_TOKEN"] = "gho_secret"
+		h.env["OPENAI_API_KEY"] = "sk_secret"
+		if code := h.main(sub, "--json"); code != 0 {
+			t.Fatalf("%s at 0.10.0: exit %d: %s", sub, code, h.err.String())
+		}
+		envText := strings.Join(h.runs[0].spec.env, "\n")
+		lacks(t, envText, "gho_secret")
+		if sub == "node" {
+			lacks(t, envText, "sk_secret")
+		} else {
+			contains(t, envText, "OPENAI_API_KEY=sk_secret")
+		}
+		if path, argv := preflightArgv(t, h); path != uvx || argv != mustJSON(t, []string{"--from", "gitbills==0.10.0", "gitbills", sub, "--json"}) {
 			t.Fatalf("%s: %s %s", sub, path, argv)
 		}
 	}

@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.2.9"
+	version           = "0.2.10"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.9.0"
+	defaultCLIVersion = "0.10.0"
 	userAgent         = "gh-bills/" + version
 )
 
@@ -67,6 +67,10 @@ Usage:
       Run, sign, verify or list sandboxed fail-before / pass-after execution observations (gitbills 0.9.0 or later).
   gh bills verify-request [post | list | verify] [ARGS...]
       Post, list or offline-verify reciprocal peer verification requests (gitbills 0.9.0 or later).
+  gh bills house [register | list | verify] [ARGS...]
+      Register, list or offline-verify federated acceptance houses and verification guilds (gitbills 0.10.0 or later).
+  gh bills node [run] [ARGS...]
+      Run a sovereign verification worker node with sandboxed execution and house federation (gitbills 0.10.0 or later).
   gh bills vouch N | OWNER/REPO#N | PR-URL [SHA] [--scout] [--post]
       The /gitbills vouch comment for the pull request's exact head commit. With SHA it is checked against the
       head first; --post (SHA required) posts it with gh pr comment while that commit is still the head.
@@ -193,7 +197,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -234,6 +238,10 @@ func (a *app) main(args []string) int {
 		code, err = a.runGitbills("observe", "0.9.0", rest, a.credentialVars())
 	case "verify-request":
 		code, err = a.runGitbills("verify-request", "0.9.0", rest, githubCredentials)
+	case "house":
+		code, err = a.runGitbills("house", "0.10.0", rest, githubCredentials)
+	case "node":
+		code, err = a.runGitbills("node", "0.10.0", rest, a.credentialVars())
 	case "vouch":
 		code, err = a.cmdVouch(rest)
 	case "url":
