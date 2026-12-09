@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.2.7"
+	version           = "0.2.8"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.7.0"
+	defaultCLIVersion = "0.8.0"
 	userAgent         = "gh-bills/" + version
 )
 
@@ -53,12 +53,14 @@ Usage:
       Post, claim, list or offline-verify merge-settled issue bills, scout bills and HTLC preimages (gitbills 0.5.0+).
   gh bills attest [run | verify | list] [ARGS...] [-- PROGRAM [ARGS...]]
       Sign, verify or list secp256k1 Schnorr diff-bound execution attestations and git trailers (gitbills 0.6.0 or later).
-  gh bills clear [status | solve | verify | settle-residual | verify-residual | residuals] [ARGS...]
-      Solve, verify, inspect or settle multilateral cycle-canceling obligation set-off batches (gitbills 0.6.0+; residuals 0.7.0+).
+  gh bills clear [status | solve | verify | settle-residual | verify-residual | residuals | tick | scorecard] [ARGS...]
+      Solve, verify, inspect, tick or settle multilateral cycle-canceling obligation set-off batches (gitbills 0.6.0+; tick/scorecard 0.8.0+).
   gh bills scout [discover | run] [ARGS...]
       Discover open Scout Verification Bills or run clean-folder PR proofs and claim Scout credits (gitbills 0.7.0 or later).
   gh bills challenge [run | verify | list] [ARGS...]
       Independently re-execute or offline-verify an execution attestation challenge proof (gitbills 0.7.0 or later).
+  gh bills worker [feed | run] [ARGS...]
+      Discover open Scout/Challenge work or run an autonomous clean-folder verification worker (gitbills 0.8.0 or later).
   gh bills vouch N | OWNER/REPO#N | PR-URL [SHA] [--scout] [--post]
       The /gitbills vouch comment for the pull request's exact head commit. With SHA it is checked against the
       head first; --post (SHA required) posts it with gh pr comment while that commit is still the head.
@@ -185,7 +187,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "vouch", "url":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -218,6 +220,8 @@ func (a *app) main(args []string) int {
 		code, err = a.runGitbills("scout", "0.7.0", rest, a.credentialVars())
 	case "challenge":
 		code, err = a.runGitbills("challenge", "0.7.0", rest, a.credentialVars())
+	case "worker":
+		code, err = a.runGitbills("worker", "0.8.0", rest, a.credentialVars())
 	case "vouch":
 		code, err = a.cmdVouch(rest)
 	case "url":
