@@ -76,6 +76,10 @@ Usage:
       head first; --post (SHA required) posts it with gh pr comment while that commit is still the head.
   gh bills url [N | OWNER/REPO | OWNER/REPO#N | PR-URL] [--open]
       The gitbills.com page; --open opens it in the browser.
+  gh bills work [--repo OWNER/REPO] [--limit N] [--origin URL] [--json]
+      List open GitBills work items from ${origin}/work.json (bounded read, no redirects).
+  gh bills self-vouch OWNER/REPO#N --tx HEX --login LOGIN [--handle H] [--origin URL] [--json]
+      Submit a zero-capital self-vouch via POST ${origin}/pilot/v1/gitbills/self-vouch.
 
 Without OWNER/REPO the repository is GH_REPO, else this checkout's GitHub remote (the gh repo set-default choice,
 then upstream, github, origin). Online commands read gitbills.com (GITBILLS_ORIGIN overrides it) and the GitHub API
@@ -197,7 +201,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url", "work", "self-vouch":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -246,6 +250,10 @@ func (a *app) main(args []string) int {
 		code, err = a.cmdVouch(rest)
 	case "url":
 		code, err = a.cmdURL(rest)
+	case "work":
+		code, err = a.cmdWork(rest)
+	case "self-vouch":
+		code, err = a.cmdSelfVouch(rest)
 	default:
 		code, err = a.cmdMain(rest)
 	}
