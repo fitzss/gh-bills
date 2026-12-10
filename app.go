@@ -197,7 +197,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "work", "self-vouch", "vouch", "url":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -242,6 +242,10 @@ func (a *app) main(args []string) int {
 		code, err = a.runGitbills("house", "0.10.0", rest, githubCredentials)
 	case "node":
 		code, err = a.runGitbills("node", "0.10.0", rest, a.credentialVars())
+	case "work":
+		code, err = a.cmdWork(rest)
+	case "self-vouch":
+		code, err = a.cmdSelfVouch(rest)
 	case "vouch":
 		code, err = a.cmdVouch(rest)
 	case "url":
