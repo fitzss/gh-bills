@@ -108,7 +108,8 @@ func newErr(code, format string, args ...any) error {
 
 var usageCodes = map[string]bool{
 	"usage": true, "invalid_repo": true, "invalid_pr": true, "invalid_login": true, "invalid_sha": true,
-	"invalid_env": true, "no_repo": true,
+	"invalid_env": true, "no_repo": true, "invalid_tx": true, "invalid_origin": true, "invalid_handle": true,
+	"invalid_limit": true,
 }
 
 func errCode(err error) string {

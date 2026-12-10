@@ -122,6 +122,21 @@ func (a *app) originGet(path string, timeout time.Duration, max int64) (*answer,
 	return a.do("GET", a.originBase()+path, nil, nil, timeout, max)
 }
 
+// originGetAt reads a validated origin base: never with a credential.
+func (a *app) originGetAt(origin, path string, timeout time.Duration, max int64) (*answer, error) {
+	return a.do("GET", origin+path, nil, nil, timeout, max)
+}
+
+// originPostAt sends a JSON POST to a validated origin base: never with a credential.
+func (a *app) originPostAt(origin, path string, payload any, timeout time.Duration, max int64) (*answer, error) {
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, newErr("internal", "could not encode JSON request body")
+	}
+	h := map[string]string{"Content-Type": "application/json"}
+	return a.do("POST", origin+path, body, h, timeout, max)
+}
+
 func (a *app) apiHost() string    { return hostOf(a.apiBase()) }
 func (a *app) originHost() string { return hostOf(a.originBase()) }
 
