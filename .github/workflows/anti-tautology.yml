@@ -1,0 +1,28 @@
+name: GitBills Anti-Tautology Gate
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  anti-tautology:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.22.x"
+          cache: false
+      - uses: fitzss/gitbills@924c7fd30e0008fdd6127ce9ed9b35cdc1a4340a # v0.16.0
+        with:
+          prove-command: auto
+          allow-fork-prove: "true"
+          sandbox: auto
+          fail-on-tautological: "true"
+          publish-proof: "false"
+          comment: "false"

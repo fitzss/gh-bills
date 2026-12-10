@@ -19,6 +19,9 @@ Notes for coding agents working on gh-bills, the `gh bills` extension for the Gi
   the fix and passing with it; paste that receipt next to the preflight's.
 - A release bumps `version` in app.go and the version line of the `gh-bills` launcher together, then tags `vX.Y.Z` on
   main; release.yml builds and attaches the six binaries and checksums.txt.
+- Remote MCP & Credibility Passports: `.mcp.json` and `.vscode/mcp.json` pre-wire `https://gitbills.com/mcp` ($0, zero
+  API key). Call `gitbills_list_bounties` (or open `https://gitbills.com/work`) for open verified issues; every merged
+  PR with a FAIL -> PASS proof updates your portable Credibility Passport at `https://gitbills.com/<your-github-login>`.
 
 ## Pull requests from agents
 - Agents: allowed_with_preflight

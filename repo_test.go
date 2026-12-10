@@ -94,7 +94,7 @@ var pinnedRE = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40
 
 func TestWorkflowActionsArePinnedToCommits(t *testing.T) {
 	files, _ := filepath.Glob(filepath.Join(".github", "workflows", "*.yml"))
-	if len(files) != 2 {
+	if len(files) != 3 {
 		t.Fatalf("workflows: %v", files)
 	}
 	pins := 0
