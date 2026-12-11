@@ -11,7 +11,7 @@ import (
 // cmdWork lists gitbills work items for a repository (or all), bounded and read-only.
 // Usage: gh bills work [--repo OWNER/REPO] [--limit N] [--origin URL] [--json]
 func (a *app) cmdWork(args []string) (int, error) {
-	p, err := parseArgs(args, map[string]string{"--repo": "", "--limit": "", "--origin": ""}, []string{"--json"})
+	p, err := parseArgs(args, []string{"--repo", "--limit", "--origin"}, []string{"--json"})
 	if err != nil {
 		return 2, err
 	}
@@ -23,7 +23,7 @@ func (a *app) cmdWork(args []string) (int, error) {
 		return 0, nil
 	}
 
-	repo := p.opts["--repo"]
+	repo := p.values["--repo"]
 	if repo != "" {
 		if err := validateRepoRef(repo); err != nil {
 			return 2, err
@@ -31,7 +31,7 @@ func (a *app) cmdWork(args []string) (int, error) {
 	}
 
 	limit := 20
-	if l := p.opts["--limit"]; l != "" {
+	if l := p.values["--limit"]; l != "" {
 		n, err := strconv.Atoi(l)
 		if err != nil || n < 1 || n > 100 {
 			return 2, usageErr("--limit must be an integer 1..100, got %q", l)
@@ -39,7 +39,7 @@ func (a *app) cmdWork(args []string) (int, error) {
 		limit = n
 	}
 
-	origin := p.opts["--origin"]
+	origin := p.values["--origin"]
 	if origin == "" {
 		origin = a.originBase()
 	}
@@ -47,11 +47,13 @@ func (a *app) cmdWork(args []string) (int, error) {
 		return 2, err
 	}
 
-	url := strings.TrimRight(origin, "/") + "/work.json"
+	// Build the query string correctly: '?' for the first param, '&' after.
+	queryParts := []string{}
 	if repo != "" {
-		url += "?repo=" + repo
+		queryParts = append(queryParts, "repo="+repo)
 	}
-	url += "&limit=" + strconv.Itoa(limit)
+	queryParts = append(queryParts, "limit="+strconv.Itoa(limit))
+	url := strings.TrimRight(origin, "/") + "/work.json?" + strings.Join(queryParts, "&")
 
 	ans, err := a.do("GET", url, nil, nil, a.timeout, maxBody)
 	if err != nil {

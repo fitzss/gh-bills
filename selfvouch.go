@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"regexp"
 	"strings"
@@ -14,7 +13,7 @@ var loginRe = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?
 // cmdSelfVouch posts a self-vouch for one pull request against the gitbills pilot API.
 // Usage: gh bills self-vouch OWNER/REPO#N --tx HEX --login LOGIN [--handle H] [--origin URL] [--json]
 func (a *app) cmdSelfVouch(args []string) (int, error) {
-	p, err := parseArgs(args, map[string]string{"--tx": "", "--login": "", "--handle": "", "--origin": ""}, []string{"--json"})
+	p, err := parseArgs(args, []string{"--tx", "--login", "--handle", "--origin"}, []string{"--json"})
 	if err != nil {
 		return 2, err
 	}
@@ -32,22 +31,22 @@ func (a *app) cmdSelfVouch(args []string) (int, error) {
 		return 2, usageErr("pr_ref must be OWNER/REPO#N, got %q", prRef)
 	}
 
-	tx := p.opts["--tx"]
+	tx := p.values["--tx"]
 	if !txHexRe.MatchString(tx) {
 		return 2, usageErr("--tx must be 8..64 lowercase hex characters, got %q", tx)
 	}
 
-	login := p.opts["--login"]
+	login := p.values["--login"]
 	if !loginRe.MatchString(login) {
 		return 2, usageErr("--login must be a valid GitHub login, got %q", login)
 	}
 
-	handle := p.opts["--handle"]
+	handle := p.values["--handle"]
 	if handle != "" && !loginRe.MatchString(handle) {
 		return 2, usageErr("--handle must be a valid GitHub login, got %q", handle)
 	}
 
-	origin := p.opts["--origin"]
+	origin := p.values["--origin"]
 	if origin == "" {
 		origin = a.originBase()
 	}
