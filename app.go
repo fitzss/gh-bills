@@ -197,7 +197,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url":
+		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url", "work", "self-vouch":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -246,6 +246,10 @@ func (a *app) main(args []string) int {
 		code, err = a.cmdVouch(rest)
 	case "url":
 		code, err = a.cmdURL(rest)
+	case "work":
+		code, err = a.cmdWork(rest)
+	case "self-vouch":
+		code, err = a.cmdSelfVouch(rest)
 	default:
 		code, err = a.cmdMain(rest)
 	}
