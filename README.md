@@ -40,6 +40,11 @@ gh bills prove -- go test ./...   # its new tests fail on the base without it an
 gh bills vouch 123                # prints /gitbills vouch <sha> for the head commit of pull request 123
 gh bills vouch 123 <sha> --post   # posts it with gh pr comment, only while <sha> is still the head
 gh bills url 123 --open           # the gitbills.com page of pull request 123, opened in the browser
+
+gh bills work                     # the open work bills gitbills.com tracks (--repo, --limit, --json)
+
+gh bills self-vouch owner/repo#123 --tx HEX --login LOGIN
+                                  # verify a clearing transaction; prints the GitBills-Clearing-Tx comment line
 ```
 
 Without `owner/repo`, gh bills uses `GH_REPO`, else the GitHub remote of the checkout you are in (the one
