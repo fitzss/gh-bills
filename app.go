@@ -14,10 +14,10 @@ import (
 )
 
 const (
-	version           = "0.2.12"
+	version           = "0.2.13"
 	defaultOrigin     = "https://gitbills.com"
 	defaultGitHubAPI  = "https://api.github.com"
-	defaultCLIVersion = "0.19.0"
+	defaultCLIVersion = "0.20.0"
 	userAgent         = "gh-bills/" + version
 )
 
@@ -43,6 +43,8 @@ Usage:
       the checkout's code, so no variable named like a credential goes with it. gh bills prove --help lists its options.
   gh bills hook [install | uninstall | status] [ARGS...]
       Local pre-push or pre-commit preflight hook (gitbills 0.3.3 or later).
+  gh bills guard [install | check | status | uninstall] [ARGS...]
+      Offline Claude Code, Cursor and git anti-reward-hacking & counterfactual FAIL->PASS guard (gitbills 0.20.0+).
   gh bills id [init | show | sign | verify | bind-github | verify-github] [ARGS...]
       Self-sovereign secp256k1 Schnorr agent identity and GitHub Gist binding (gitbills 0.4.0 or later).
   gh bills endorse [ARGS...]
@@ -202,7 +204,7 @@ func (a *app) main(args []string) int {
 		case "-v", "--version", "version":
 			a.out("gh-bills " + version)
 			return 0
-		case "standing", "policy", "preflight", "prove", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url", "work", "self-vouch":
+		case "standing", "policy", "preflight", "prove", "guard", "hook", "id", "endorse", "credit", "bill", "attest", "clear", "scout", "challenge", "worker", "observatory", "observe", "verify-request", "house", "node", "vouch", "url", "work", "self-vouch":
 			cmd, rest = args[0], args[1:]
 		}
 	}
@@ -217,6 +219,8 @@ func (a *app) main(args []string) int {
 		code, err = a.cmdPreflight(rest)
 	case "prove":
 		code, err = a.cmdProve(rest)
+	case "guard":
+		code, err = a.runGitbills("guard", "0.20.0", rest, a.credentialVars())
 	case "hook":
 		code, err = a.runGitbills("hook", "0.3.3", rest, githubCredentials)
 	case "id":
